@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bias Calendar</title>
 <meta name="claude:search" content="A personal fan calendar where each month features one favourite K-pop artist with a photo and badge. Add reminders to any date and that day sparkles with the artist's badge. Works offline from a single HTML file.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#a78bfa">
 <style>
 :root{--accent:#a78bfa;--ink:#1d1530;--paper:#f6f1ff;--mute:#6b5f86;--line:#ddd2f3}
 *{box-sizing:border-box;margin:0}
@@ -208,6 +211,7 @@ const folder={};
 function probe(i,exts){return new Promise(res=>{if(!exts.length)return res();const u="photos/"+pad(i+1)+"."+exts[0];const im=new Image();im.onload=()=>{folder[i]=u;res()};im.onerror=()=>probe(i,exts.slice(1)).then(res);im.src=u})}
 render();banner();
 Promise.all(data.artists.map((_,i)=>probe(i,["jpg","jpeg","png","webp"]))).then(render);
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
 </html>
