@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bias Calendar</title>
+<meta name="claude:search" content="A personal fan calendar where each month features one favourite K-pop artist with a photo and badge. Add reminders to any date and that day sparkles with the artist's badge. Works offline from a single HTML file.">
+<style>
+:root{--accent:#a78bfa;--ink:#1d1530;--paper:#f6f1ff;--mute:#6b5f86;--line:#ddd2f3}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;background:var(--paper);color:var(--ink);display:flex;align-items:center;justify-content:center;padding:18px}
+h1,h2,.big{font-family:Georgia,"Times New Roman",serif}
+.app{display:grid;grid-template-columns:minmax(260px,38%) 1fr;width:min(1100px,100%);min-height:min(680px,100%);background:#fff;border-radius:28px;overflow:hidden;box-shadow:0 30px 80px -30px var(--accent)}
+.hero{position:relative;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:28px;background:var(--accent) center/cover no-repeat;min-height:260px}
+.hero::before{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(20,10,40,.85),rgba(20,10,40,0) 60%)}
+.hero>*{position:relative}
+.hero .mo{font-size:15px;opacity:.85}
+.hero .big{font-size:clamp(34px,5vw,56px);line-height:1.02;margin:4px 0 10px}
+.hero .bd{width:46px;height:46px;font-size:34px}
+.initial{position:absolute!important;top:18%;left:50%;transform:translateX(-50%);font:700 110px Georgia,serif;opacity:.35}
+.cal{padding:26px 28px;display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.bar h2{flex:1;font-size:26px;font-weight:600}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;padding:7px 13px}
+button:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.today-note{background:var(--ink);color:#fff;border-radius:14px;padding:10px 14px;margin-bottom:12px;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;flex:1}
+.dow{font-size:13px;color:var(--mute);text-align:center;padding-bottom:4px}
+.day{position:relative;min-height:62px;border:1px solid var(--line);border-radius:14px;padding:6px 8px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.day.blank{border:0;pointer-events:none;background:none}
+.day.today{box-shadow:inset 0 0 0 2px var(--accent)}
+.day.has{background:color-mix(in srgb,var(--accent) 16%,#fff);border-color:var(--accent);animation:glow 2.4s ease-in-out infinite}
+.day .bd{align-self:flex-end;width:26px;height:26px;font-size:20px;animation:bob 2.4s ease-in-out infinite}
+.day .n{font-weight:700}
+.bd{display:inline-flex;align-items:center;justify-content:center;line-height:1}
+.bd img{width:100%;height:100%;object-fit:contain}
+@keyframes glow{50%{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent),0 0 18px var(--accent)}}
+@keyframes bob{50%{transform:translateY(-3px) rotate(8deg) scale(1.12)}}
+.fx{position:fixed;pointer-events:none;z-index:99;width:28px;height:28px;font-size:24px}
+dialog{border:0;border-radius:22px;padding:22px;width:min(520px,92vw);max-height:88vh;overflow:auto;box-shadow:0 30px 90px rgba(20,10,40,.45)}
+dialog::backdrop{background:rgba(20,10,40,.5)}
+dialog h2{font-size:22px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+input[type=text]{flex:1;min-width:110px;font:inherit;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+input[type=color]{width:38px;height:34px;border:0;background:none;padding:0}
+.rem{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:var(--paper);margin:6px 0}
+.mrow{border-top:1px solid var(--line);padding:6px 0}
+.mrow b{display:block;font-size:13px;color:var(--mute)}
+input.e{flex:0 0 60px;min-width:0;text-align:center}
+small{color:var(--mute)}
+@media(max-width:760px){.app{grid-template-columns:1fr}.day{min-height:50px}}
+@media(prefers-reduced-motion:reduce){.day.has,.day .bd{animation:none}}
+</style>
+</head>
+<body>
+<main class="app">
+  <section class="hero" id="hero"></section>
+  <section class="cal">
+    <div class="bar">
+      <button id="prev" aria-label="Previous month">‹</button>
+      <h2 id="title"></h2>
+      <button id="next" aria-label="Next month">›</button>
+      <button id="todayBtn">Today</button>
+      <button id="setBtn">Customize</button>
+    </div>
+    <div id="note"></div>
+    <div class="grid" id="grid"></div>
+  </section>
+</main>
+
+<dialog id="dayDlg"><h2 id="dayTitle"></h2><div id="dayList"></div>
+  <div class="row"><input type="text" id="remText" placeholder="Add a reminder, e.g. comeback date" maxlength="80"></div>
+  <div class="row"><label><input type="checkbox" id="yearly"> Repeat every year (birthdays, anniversaries)</label></div>
+  <div class="row"><button class="pri" id="addRem">Add reminder</button><button id="closeDay">Close</button></div>
+</dialog>
+
+<dialog id="setDlg"><h2>Customize your months</h2>
+  <small>Each month shows one artist. Photos and logos you add stay on this computer only.</small>
+  <div id="months"></div>
+  <div class="row"><button id="exp">Save backup</button><button id="impBtn">Load backup</button><button id="reset">Reset all</button><button class="pri" id="closeSet">Done</button></div>
+  <input type="file" id="impFile" accept=".json" hidden>
+</dialog>
+
+<script>
+const MN=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const KEY="bias-calendar-v1";
+const DEF=[["RM","#7c5cff"],["Jin","#ff7aa8"],["Suga","#4b5563"],["J-Hope","#ff9d3c"],["Jimin","#f9a8d4"],["V","#14b8a6"],["Jungkook","#a855f7"],["Jungwon","#3b82f6"],["Heeseung","#ef4444"],["Jay","#111827"],["Jake","#0ea5e9"],["Sunghoon","#8b5cf6"]];
+const fresh=()=>({artists:DEF.map(([name,color])=>({name,color,emoji:"💜",photo:"",logo:""})),rem:[]});
+let data;
+try{data=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){data=fresh()}
+const now=new Date();let Y=now.getFullYear(),M=now.getMonth(),selected=null;
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,"0");
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){alert("Could not save. The photos may be too large, so try smaller ones.")}}
+function badge(a,cls){const s=document.createElement("span");s.className="bd "+(cls||"");if(a.logo){const i=document.createElement("img");i.src=a.logo;i.alt="";s.appendChild(i)}else s.textContent=a.emoji||"💜";return s}
+function remsFor(y,m,d){const md=pad(m+1)+"-"+pad(d);return data.rem.filter(r=>r.md===md&&(r.yearly||r.y===y))}
+
+function render(){
+  const a=data.artists[M];
+  document.documentElement.style.setProperty("--accent",a.color);
+  const h=$("hero");h.innerHTML="";
+  const ph=a.photo||folder[M]||"";
+  h.style.backgroundImage=ph?`url(${ph})`:"none";
+  if(!ph){const i=document.createElement("div");i.className="initial";i.textContent=a.name.charAt(0);h.appendChild(i)}
+  const mo=document.createElement("div");mo.className="mo";mo.textContent=MN[M]+" "+Y;
+  const nm=document.createElement("div");nm.className="big";nm.textContent=a.name;
+  h.append(mo,nm,badge(a));
+  $("title").textContent=MN[M]+" "+Y;
+  const g=$("grid");g.innerHTML="";
+  ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach(d=>{const e=document.createElement("div");e.className="dow";e.textContent=d;g.appendChild(e)});
+  const first=new Date(Y,M,1).getDay(),days=new Date(Y,M+1,0).getDate();
+  for(let i=0;i<first;i++){const b=document.createElement("div");b.className="day blank";g.appendChild(b)}
+  for(let d=1;d<=days;d++){
+    const c=document.createElement("button");c.className="day";
+    const has=remsFor(Y,M,d).length;
+    if(has)c.classList.add("has");
+    if(Y===now.getFullYear()&&M===now.getMonth()&&d===now.getDate())c.classList.add("today");
+    const n=document.createElement("span");n.className="n";n.textContent=d;c.appendChild(n);
+    if(has)c.appendChild(badge(a));
+    c.setAttribute("aria-label",MN[M]+" "+d+(has?", has reminders":""));
+    c.onclick=()=>openDay(d);
+    g.appendChild(c)
+  }
+}
+function banner(){
+  const t=remsFor(now.getFullYear(),now.getMonth(),now.getDate());
+  const n=$("note");n.innerHTML="";
+  if(!t.length)return;
+  const d=document.createElement("div");d.className="today-note";
+  d.textContent="Today: "+t.map(r=>r.text).join(" • ");n.appendChild(d);
+  if(Y===now.getFullYear()&&M===now.getMonth())setTimeout(()=>{const c=document.querySelector(".day.today");if(c)burst(c)},400)
+}
+function burst(el){
+  const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,a=data.artists[M];
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+  for(let i=0;i<22;i++){
+    const f=document.createElement("div");f.className="fx";
+    if(i%3===0)f.textContent="✨";else f.appendChild(badge(a));
+    f.firstChild&&f.firstChild.style&&(f.firstChild.style.width=f.firstChild.style.height="26px");
+    f.style.left=cx-14+"px";f.style.top=cy-14+"px";document.body.appendChild(f);
+    const ang=Math.random()*6.283,dist=70+Math.random()*130;
+    f.animate([{transform:"translate(0,0) scale(.3) rotate(0)",opacity:1},{transform:`translate(${Math.cos(ang)*dist}px,${Math.sin(ang)*dist-40}px) scale(${.8+Math.random()}) rotate(${Math.random()*360}deg)`,opacity:0}],{duration:1100+Math.random()*600,easing:"cubic-bezier(.2,.8,.3,1)"}).onfinish=()=>f.remove()
+  }
+}
+function openDay(d){
+  selected=d;$("dayTitle").textContent=MN[M]+" "+d+", "+Y;drawList();$("remText").value="";$("yearly").checked=false;$("dayDlg").showModal();$("remText").focus()
+}
+function drawList(){
+  const L=$("dayList");L.innerHTML="";
+  const md=pad(M+1)+"-"+pad(selected);
+  remsFor(Y,M,selected).forEach(r=>{
+    const e=document.createElement("div");e.className="rem";
+    const t=document.createElement("span");t.textContent=r.text+(r.yearly?" (yearly)":"");
+    const x=document.createElement("button");x.textContent="Delete";
+    x.onclick=()=>{data.rem=data.rem.filter(q=>q!==r);save();drawList();render();banner()};
+    e.append(t,x);L.appendChild(e)
+  })
+}
+$("addRem").onclick=()=>{
+  const t=$("remText").value.trim();if(!t)return;
+  data.rem.push({md:pad(M+1)+"-"+pad(selected),y:Y,text:t,yearly:$("yearly").checked});
+  save();$("remText").value="";drawList();render();banner();
+  const cells=[...document.querySelectorAll(".day:not(.blank)")];
+  const c=cells[selected-1];if(c)burst(c)
+};
+$("remText").addEventListener("keydown",e=>{if(e.key==="Enter")$("addRem").click()});
+$("closeDay").onclick=()=>$("dayDlg").close();
+$("prev").onclick=()=>{M--;if(M<0){M=11;Y--}render()};
+$("next").onclick=()=>{M++;if(M>11){M=0;Y++}render()};
+$("todayBtn").onclick=()=>{Y=now.getFullYear();M=now.getMonth();render()};
+document.addEventListener("keydown",e=>{if(document.querySelector("dialog[open]"))return;if(e.key==="ArrowLeft")$("prev").click();if(e.key==="ArrowRight")$("next").click()});
+
+function shrink(file,max,type){return new Promise(res=>{const fr=new FileReader();fr.onload=()=>{const i=new Image();i.onload=()=>{const s=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;c.getContext("2d").drawImage(i,0,0,c.width,c.height);res(c.toDataURL(type,.82))};i.src=fr.result};fr.readAsDataURL(file)})}
+function drawMonths(){
+  const W=$("months");W.innerHTML="";
+  data.artists.forEach((a,i)=>{
+    const row=document.createElement("div");row.className="mrow";
+    const lab=document.createElement("b");lab.textContent=MN[i];
+    const r=document.createElement("div");r.className="row";
+    const nm=document.createElement("input");nm.type="text";nm.value=a.name;nm.setAttribute("aria-label",MN[i]+" artist name");
+    nm.oninput=()=>{a.name=nm.value;save();render()};
+    const em=document.createElement("input");em.type="text";em.className="e";em.value=a.emoji;em.maxLength=4;em.title="Badge emoji";em.setAttribute("aria-label",MN[i]+" badge emoji");
+    em.oninput=()=>{a.emoji=em.value;save();render()};
+    const co=document.createElement("input");co.type="color";co.value=a.color;co.setAttribute("aria-label",MN[i]+" colour");
+    co.oninput=()=>{a.color=co.value;save();render()};
+    r.append(nm,em,co,fileBtn("Photo",900,"image/jpeg",a,"photo"),fileBtn("Logo",160,"image/png",a,"logo"));
+    row.append(lab,r);W.appendChild(row)
+  })
+}
+function fileBtn(label,max,type,a,field){
+  const b=document.createElement("button");b.textContent=a[field]?label+" ✓":label;
+  const f=document.createElement("input");f.type="file";f.accept="image/*";f.hidden=true;
+  f.onchange=async()=>{if(!f.files[0])return;a[field]=await shrink(f.files[0],max,type);save();drawMonths();render()};
+  b.onclick=e=>{if(a[field]&&e.shiftKey){a[field]="";save();drawMonths();render()}else f.click()};
+  b.title="Click to choose an image. Shift+click to remove.";
+  const w=document.createElement("span");w.append(b,f);return w
+}
+$("setBtn").onclick=()=>{drawMonths();$("setDlg").showModal()};
+$("closeSet").onclick=()=>{$("setDlg").close();render()};
+$("exp").onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));const l=document.createElement("a");l.href=u;l.download="bias-calendar-backup.json";l.click();URL.revokeObjectURL(u)};
+$("impBtn").onclick=()=>$("impFile").click();
+$("impFile").onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());if(j.artists&&j.rem){data=j;save();drawMonths();render();banner()}}catch(x){alert("That file is not a Bias Calendar backup.")}};
+$("reset").onclick=()=>{if($("reset").dataset.sure){data=fresh();save();$("reset").dataset.sure="";$("reset").textContent="Reset all";drawMonths();render();banner()}else{$("reset").dataset.sure="1";$("reset").textContent="Click again to erase everything"}};
+const folder={};
+function probe(i,exts){return new Promise(res=>{if(!exts.length)return res();const u="photos/"+pad(i+1)+"."+exts[0];const im=new Image();im.onload=()=>{folder[i]=u;res()};im.onerror=()=>probe(i,exts.slice(1)).then(res);im.src=u})}
+render();banner();
+Promise.all(data.artists.map((_,i)=>probe(i,["jpg","jpeg","png","webp"]))).then(render);
+</script>
+</body>
+</html>
